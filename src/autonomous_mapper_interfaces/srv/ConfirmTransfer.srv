@@ -1,0 +1,6 @@
+string name
+string[] files
+string[] sha256
+---
+bool success
+string message

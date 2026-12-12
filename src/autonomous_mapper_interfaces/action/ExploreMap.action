@@ -1,0 +1,23 @@
+# Start an autonomous mapping mission.
+uint8 MODE_GLOBAL=0
+uint8 MODE_ROOM=1
+uint8 mode
+bool return_to_start
+bool initial_spin
+float32 max_duration_s          # 0 = unlimited
+---
+uint8 FULLY_EXPLORED=0
+uint8 PARTIALLY_EXPLORED=1
+uint8 INACCESSIBLE_REGIONS_REMAIN=2
+uint8 EXPLORATION_FAILED=3
+uint8 outcome
+string outcome_name
+string reason
+uint8 RETURN_NOT_REQUESTED=0
+uint8 RETURN_REACHED=1
+uint8 RETURN_FAILED=2
+uint8 RETURN_SKIPPED=3        # requested, but the operator stopped the mission
+uint8 return_status
+MissionStatus final_status
+---
+MissionStatus status

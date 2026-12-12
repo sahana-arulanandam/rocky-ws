@@ -1,0 +1,321 @@
+<?xml version="1.0"?>
+<robot name="rosbot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- real robot: the Gazebo / ros2_control includes of the simulation version were removed -->
+  <xacro:include filename="$(find rosbot_description)/urdf/materials.xacro" />
+
+  <!-- ============================================================
+       DIMENSIONS (taken / derived from xacro A)
+       ============================================================ -->
+
+  <!-- Drive wheels (from A: radius 0.075 and width 0.04 from the cylinder inertia,
+       joint at y=0.198 with COM 0.02 further out -> wheel centre at y=0.218, z=0.065658 above base_link) -->
+  <xacro:property name="wheel_radius" value="0.1" />
+  <xacro:property name="wheel_width"  value="0.04" />
+  <xacro:property name="wheel_y"      value="0.218" />
+  <xacro:property name="wheel_z"      value="0.065658" />
+  <xacro:property name="wheel_mass"   value="5.54883802440297" />
+
+  <!-- Chassis (x/y derived from A's inertia tensor, z chosen so the top sits right under the lidar) -->
+  <xacro:property name="body_x"  value="0.466" />
+  <xacro:property name="body_y"  value="0.322" />
+  <xacro:property name="body_z"  value="0.100" />
+  <xacro:property name="body_cz" value="0.10886" />  <!-- A's centre-of-mass height above base_link -->
+
+  <!-- Lidar (A: joint at z=0.1769, COM 0.0091 below the link origin, ~r 0.0226 / h 0.0178) -->
+  <xacro:property name="lidar_z"      value="0.1769" />
+  <xacro:property name="lidar_radius" value="0.0226" />
+  <xacro:property name="lidar_length" value="0.0178" />
+
+  <!-- Passive casters (A has none; needed because the drive axle is at the body centre) -->
+  <xacro:property name="caster_radius" value="0.02" />
+  <xacro:property name="caster_x"      value="0.20" />
+  <xacro:property name="caster_y"      value="0.12" />
+
+  <!-- base_footprint -> base_link height, chosen so the wheels touch the ground exactly -->
+  <xacro:property name="base_z" value="${wheel_radius - wheel_z}" />
+  <!-- caster sphere centre in base_link frame, so the sphere bottom touches the ground -->
+  <xacro:property name="caster_z" value="${caster_radius - base_z}" />
+  <!-- stem (visual only) from caster sphere centre up to the chassis underside -->
+  <xacro:property name="stem_len" value="${body_cz - body_z/2 - caster_z}" />
+
+  <!-- ============================================================
+       BASE
+       ============================================================ -->
+
+  <link name="base_footprint" />
+
+  <link name="base_link">
+
+    <inertial>
+      <origin xyz="0 0 ${body_cz}" rpy="0 0 0" />
+      <mass value="47.24949112849159" />
+      <inertia ixx="0.85156" iyy="1.296902" izz="1.26345" ixy="0" iyz="0" ixz="0" />
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 ${body_cz}" rpy="0 0 0" />
+      <geometry>
+        <box size="${body_x} ${body_y} ${body_z}" />
+      </geometry>
+      <material name="blue">
+        <color rgba="0.1 0.3 0.8 1.0" />
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 ${body_cz}" rpy="0 0 0" />
+      <geometry>
+        <box size="${body_x} ${body_y} ${body_z}" />
+      </geometry>
+    </collision>
+
+  </link>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint" />
+    <child link="base_link" />
+    <origin xyz="0 0 ${base_z}" rpy="0 0 0" />
+  </joint>
+
+  <!-- ============================================================
+       DRIVE WHEELS  (names / axis identical to xacro B)
+       ============================================================ -->
+
+  <link name="left_wheel_1">
+
+    <visual>
+      <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="${wheel_radius}" length="${wheel_width}" />
+      </geometry>
+      <material name="light_green">
+        <color rgba="0.5 1.0 0.5 1.0" />
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="${wheel_radius}" length="${wheel_width}" />
+      </geometry>
+    </collision>
+
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="${wheel_mass}" />
+      <inertia ixx="0.008543" iyy="0.015606" izz="0.008543" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+
+  </link>
+
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="left_wheel_1" />
+    <origin xyz="0 ${wheel_y} ${wheel_z}" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+  </joint>
+
+  <link name="right_wheel_1">
+
+    <visual>
+      <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="${wheel_radius}" length="${wheel_width}" />
+      </geometry>
+      <material name="light_green">
+        <color rgba="0.5 1.0 0.5 1.0" />
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="${wheel_radius}" length="${wheel_width}" />
+      </geometry>
+    </collision>
+
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="${wheel_mass}" />
+      <inertia ixx="0.008543" iyy="0.015606" izz="0.008543" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+
+  </link>
+
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="right_wheel_1" />
+    <origin xyz="0 ${-wheel_y} ${wheel_z}" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+  </joint>
+
+  <!-- ============================================================
+       CASTERS
+       rear_left / rear_right keep xacro B's link + joint names (at +x) so any
+       friction overrides in rosbot.gazebo still apply. aux_left / aux_right are
+       the new pair at -x (their friction is set at the bottom of this file).
+       ============================================================ -->
+
+  <link name="rear_left_caster_wheel">
+    <visual>
+      <geometry><sphere radius="${caster_radius}" /></geometry>
+      <material name="black"><color rgba="0.15 0.15 0.15 1.0" /></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 ${stem_len/2}" rpy="0 0 0" />
+      <geometry><cylinder radius="0.008" length="${stem_len}" /></geometry>
+      <material name="grey"><color rgba="0.6 0.6 0.6 1.0" /></material>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${caster_radius}" /></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.05" />
+      <inertia ixx="0.00002" iyy="0.00002" izz="0.00002" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+
+  <joint name="rear_left_caster_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="rear_left_caster_wheel" />
+    <origin xyz="${caster_x} ${caster_y} ${caster_z}" rpy="0 0 0" />
+  </joint>
+
+  <link name="rear_right_caster_wheel">
+    <visual>
+      <geometry><sphere radius="${caster_radius}" /></geometry>
+      <material name="black"><color rgba="0.15 0.15 0.15 1.0" /></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 ${stem_len/2}" rpy="0 0 0" />
+      <geometry><cylinder radius="0.008" length="${stem_len}" /></geometry>
+      <material name="grey"><color rgba="0.6 0.6 0.6 1.0" /></material>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${caster_radius}" /></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.05" />
+      <inertia ixx="0.00002" iyy="0.00002" izz="0.00002" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+
+  <joint name="rear_right_caster_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="rear_right_caster_wheel" />
+    <origin xyz="${caster_x} ${-caster_y} ${caster_z}" rpy="0 0 0" />
+  </joint>
+
+  <link name="aux_left_caster_wheel">
+    <visual>
+      <geometry><sphere radius="${caster_radius}" /></geometry>
+      <material name="black"><color rgba="0.15 0.15 0.15 1.0" /></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 ${stem_len/2}" rpy="0 0 0" />
+      <geometry><cylinder radius="0.008" length="${stem_len}" /></geometry>
+      <material name="grey"><color rgba="0.6 0.6 0.6 1.0" /></material>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${caster_radius}" /></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.05" />
+      <inertia ixx="0.00002" iyy="0.00002" izz="0.00002" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+
+  <joint name="aux_left_caster_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="aux_left_caster_wheel" />
+    <origin xyz="${-caster_x} ${caster_y} ${caster_z}" rpy="0 0 0" />
+  </joint>
+
+  <link name="aux_right_caster_wheel">
+    <visual>
+      <geometry><sphere radius="${caster_radius}" /></geometry>
+      <material name="black"><color rgba="0.15 0.15 0.15 1.0" /></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 ${stem_len/2}" rpy="0 0 0" />
+      <geometry><cylinder radius="0.008" length="${stem_len}" /></geometry>
+      <material name="grey"><color rgba="0.6 0.6 0.6 1.0" /></material>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${caster_radius}" /></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.05" />
+      <inertia ixx="0.00002" iyy="0.00002" izz="0.00002" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+
+  <joint name="aux_right_caster_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="aux_right_caster_wheel" />
+    <origin xyz="${-caster_x} ${-caster_y} ${caster_z}" rpy="0 0 0" />
+  </joint>
+
+  <!-- Low friction for the new casters (match whatever rosbot.gazebo uses for the rear_* pair) -->
+  <gazebo reference="aux_left_caster_wheel">
+    <mu1>0.01</mu1>
+    <mu2>0.01</mu2>
+  </gazebo>
+  <gazebo reference="aux_right_caster_wheel">
+    <mu1>0.01</mu1>
+    <mu2>0.01</mu2>
+  </gazebo>
+
+  <!-- ============================================================
+       LIDAR  (same link / joint name as xacro B; frame placed where A has it:
+       link origin at the top of the housing, body 0.0091 below it)
+       ============================================================ -->
+
+  <link name="lidar_1">
+
+    <visual>
+      <origin xyz="0 0 -0.0091" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="${lidar_radius}" length="${lidar_length}" />
+      </geometry>
+      <material name="black">
+        <color rgba="0.15 0.15 0.15 1.0" />
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 -0.0091" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="${lidar_radius}" length="${lidar_length}" />
+      </geometry>
+    </collision>
+
+    <inertial>
+      <origin xyz="0 0 -0.0091" rpy="0 0 0" />
+      <mass value="0.22722491709930173" />
+      <inertia ixx="3.5e-05" iyy="3.5e-05" izz="5.8e-05" ixy="0" iyz="0" ixz="0" />
+    </inertial>
+
+  </link>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="lidar_1" />
+    <origin xyz="0 0 ${lidar_z}" rpy="3.14159265359 0 3.14159265359" />
+  </joint>
+
+<link name="imu_link"/>
+
+<joint name="imu_joint" type="fixed">
+  <parent link="base_link"/>
+  <child link="imu_link"/>
+  <origin xyz="0 0 0"
+          rpy="3.14159265359 0 1.57079632679"/>
+</joint>
+
+</robot>

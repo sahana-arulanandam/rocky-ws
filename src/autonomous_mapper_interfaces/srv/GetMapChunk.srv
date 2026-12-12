@@ -1,0 +1,10 @@
+string name
+string file
+uint64 offset
+uint32 max_bytes
+---
+bool success
+uint8[] data
+uint64 total_size
+bool eof
+string message

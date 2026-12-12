@@ -1,0 +1,124 @@
+# Parameters of the autonomous mapping system (exploration_server, map_transfer_server).
+# Every value here can be overridden; see docs/README for the meaning of each one.
+/**:
+  ros__parameters:
+
+    # general
+    mode: 'global'
+    autostart: false
+    planning_rate_hz: 1.0
+    return_to_start: false
+    initial_spin: true
+    max_mission_duration_s: 0.0
+    shutdown_when_done: true
+    map_topic: '/map'
+    scan_topic: '/scan_filtered'
+    global_frame: 'map'
+    robot_base_frame: 'base_footprint'
+
+    # robot / sensor
+    robot_radius: 0.30            # passage clearance: half width 0.238 + margin; with safety_margin_m
+                                  # goals lie only beyond gaps wider than ~0.70 m (as mapped): the robot
+                                  # does not squeeze between furniture (0.9 m doors map as ~0.8 m)
+    goal_clearance_m: 0.50        # goals need room to turn: footprint circumscribed radius 0.354
+                                  # + Nav2 xy goal tolerance 0.15 (the robot may stop anywhere within it)
+    leg_max_cells: 8                # obstacles this small (cells) count as table / chair legs
+    leg_radius_m: 0.8               # ... within this radius of a goal
+    max_legs_near_goal: 3           # this many legs near a goal = under furniture: no goal (0 = off)
+    view_radius_m: 3.5              # no safe goal near a frontier: look at it from up to this far away
+    view_max_hits: 1                # occupied cells a line of sight may cross (thin legs)
+    view_min_gain_m2: 1.0           # viewpoints only for frontiers with at least this much unknown behind
+    safety_margin_m: 0.05
+    preferred_clearance_m: 0.50
+    narrow_clearance_m: 0.40
+    min_path_clearance_m: 0.32      # candidate paths may not pass closer to obstacles (gaps < ~0.64 m as mapped)
+    tight_path_defer_s: 30.0        # such a goal is set aside this long (no failure counted)
+    sensor_range_max_m: 0.0
+    gain_radius_m: 0.0
+    v_nominal: 0.3
+    w_nominal: 1.0
+
+    # frontiers
+    free_threshold: 25
+    occupied_threshold: 65
+    min_frontier_length_m: 0.30
+    max_frontier_length_m: 2.0
+    min_unknown_region_cells: 12
+    goal_search_radius_m: 1.2
+    min_gain_m2: 0.50               # ignore frontiers with less unknown area behind them (clutter pockets)
+    min_inaccessible_area_m2: 1.0
+    min_goal_distance_m: 0.40
+    planner_candidates: 5
+    preempt_radius_m: 0.8
+    settle_timeout_s: 4.0
+
+    # scoring
+    w_eff: 0.40
+    w_gain: 0.20
+    w_dist: 0.15
+    w_obs: 0.10
+    w_diff: 0.10
+    w_fail: 0.15
+    w_keep: 0.10
+    t_overhead_s: 3.0
+
+    # recovery
+    goal_timeout_factor: 3.0
+    goal_timeout_base_s: 25.0
+    no_progress_timeout_s: 25.0
+    progress_epsilon_m: 0.25
+    max_attempts_per_frontier: 2
+    blacklist_radius_m: 0.6
+    blacklist_ttl_s: 120.0
+    blacklist_permanent_min_span_s: 120.0   # failures must span this long before a block is permanent
+    max_blacklist_entries: 200
+    max_consecutive_failures: 6
+    stuck_distance_m: 1.5           # ... abort only if the robot stayed within this distance meanwhile
+    health_timeout_s: 30.0
+    preflight_timeout_s: 150.0      # Nav2 + SLAM start-up; Nav2 is restarted once if it is idle and down after 60 s
+
+    # dynamic obstacles: scan points on cells the SLAM map knows to be free = something moved there
+    dynamic_check_radius_m: 1.2      # look this far around the robot
+    dynamic_min_points: 4            # scan points needed to call it an obstacle
+    dynamic_wait_s: 12.0             # wait this long for it to clear after a failed goal
+    dynamic_persist_s: 3.0           # a scan point only counts as moving if its map cell was not hit in this many seconds
+    dynamic_max_retries: 2           # per goal; after that the failure counts as usual
+    dynamic_max_extension_s: 45.0    # extra no-progress patience while stalled next to one
+    dynamic_defer_s: 60.0            # still blocked after the retries: set the goal aside this long
+    dynamic_max_deferrals: 3         # per goal; after that a failure counts as usual
+    dynamic_memory_s: 10.0           # a person seen next to the robot this recently explains a failure
+
+    # completion
+    progress_window_goals: 6          # diminishing returns: if the last N reached goals together
+    progress_min_m2: 3.0              # revealed less than this, exploration finishes (0 goals = off)
+    max_final_sweeps: 4               # sweeps 3-4 only while temporarily blocked goals remain
+    final_sweep_interval_s: 30.0      # spacing of those extra sweeps
+    completion_stable_cycles: 5
+    completion_stable_time_s: 10.0
+    map_stable_max_changed_cells: 100
+    significant_gain_m2: 1.0
+    full_closure_ratio: 0.95
+
+    # rooms
+    max_door_width_m: 1.10
+    min_room_area_m2: 4.0             # smaller regions (furniture pockets) are merged into a neighbour
+    room_priority: 'nearest_first'
+    room_stable_cycles: 3
+    room_timeout_s: 600.0
+    room_max_attempts: 3
+    return_to_doorway: false
+
+    # saving
+    maps_root: '/root/rocky_final/maps'
+    save_pose_graph: true
+    fill_ray_gaps: true             # saved map.pgm: fill thin unknown ray gaps (raw SLAM map kept as map_raw.*)
+    save_retries: 3
+    save_timeout_s: 15.0
+
+    # visualisation
+    publish_markers: true
+    publish_room_grid: true
+
+    # map transfer server (Jetson): file bytes go over HTTP (TCP), the chunk service is the fallback
+    http_port: 8765                 # 0 = chunk service only
+    http_bind: '0.0.0.0'            # listen address; set the wired address to keep it off Wi-Fi

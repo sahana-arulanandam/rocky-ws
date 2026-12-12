@@ -1,0 +1,68 @@
+ekf_filter_node:
+  ros__parameters:
+
+    frequency: 10.0
+    two_d_mode: true
+
+    # Planar base frame = base_footprint (wheel odometry child frame, rocky.xacro root).
+    # Only this node publishes odom -> base_footprint.
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    publish_tf: true
+
+    # Process noise (diagonal). Defaults let the unobserved lateral velocity / acceleration states
+    # random-walk after the robot stops (y ran away to hundreds of metres within seconds, which
+    # destroyed the Nav2 costmaps). A differential drive has no lateral motion: keep vy, ay (and the
+    # 3D states) tight.
+    process_noise_covariance: [
+                                 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # x
+                                 0.0, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # y
+                                 0.0, 0.0, 1.0e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # z
+                                 0.0, 0.0, 0.0, 1.0e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # roll
+                                 0.0, 0.0, 0.0, 0.0, 1.0e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # pitch
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # yaw
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # vx
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # vy
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # vz
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0e-06, 0.0, 0.0, 0.0, 0.0, 0.0,  # vroll
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0e-06, 0.0, 0.0, 0.0, 0.0,  # vpitch
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0,  # vyaw
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0,  # ax
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0e-06, 0.0,  # ay
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0e-06  # az
+                                 ]
+
+    # Wheel odometry input: vx, vy, vyaw only (no absolute x).
+    # The wheel pose yaw is NOT fused, so the wheel's absolute x/y do not share the EKF's heading.
+    # Fusing x made the EKF rotate its heading by ~1.6 rad during a straight drive (replay of the
+    # diagnostic recording), and the wheel origin resets whenever the base node restarts.
+    # Position is therefore integrated by the EKF from the fused velocities.
+    # vy = 0 is fused on purpose: a differential drive cannot move sideways. Without it the EKF's
+    # (otherwise unobserved) lateral velocity random-walks and y drifts away while the robot stands still.
+    # vyaw is fused because the WitMotion gyro reads ~0.04 rad/s extra while driving in BOTH directions
+    # (motion bias, see diagnostic). The wheel yaw rate has no such bias and, with the corrected track,
+    # agrees with the gyro to ~2%. Covariances come from the message (robot.yaml).
+    odom0: /wheel/odometry
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true, true, false,
+                   false, false, true,
+                   false, false, false]
+
+    # IMU input: vyaw only. Source is the de-duplicated stream (imu_dedup.py); the driver republishes
+    # each sample 5x at 50 Hz. Raw sensor axes in frame imu_link; robot_localization transforms them
+    # into base_footprint through the robot_state_publisher static joint (base_link -> imu_link).
+    imu0: /witmotion/imu_dedup
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+
+    imu0_differential: false
+    imu0_remove_gravitational_acceleration: false
+
+    # Output
+    print_diagnostics: true

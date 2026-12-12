@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- UDP-only Fast-DDS profile for processes inside rocky_jazzy that must receive topics from
+     the Jetson host. Fast-DDS shared-memory transport cannot cross the container /dev/shm boundary,
+     so discovery succeeds but samples never arrive. Set FASTRTPS_DEFAULT_PROFILES_FILE to this file. -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>UDPv4Transport</transport_id>
+      <type>UDPv4</type>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="udp_only_participant" is_default_profile="true">
+    <rtps>
+      <userTransports>
+        <transport_id>UDPv4Transport</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

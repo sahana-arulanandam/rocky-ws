@@ -1,0 +1,14 @@
+string name
+bool save_pose_graph
+---
+uint8 OK=0
+uint8 WRONG_STATE=1
+uint8 NAME_INVALID=2
+uint8 NAME_EXISTS=3
+uint8 SAVE_FAILED=4
+bool success
+uint8 error
+string suggested_name
+string directory
+string[] files
+string message

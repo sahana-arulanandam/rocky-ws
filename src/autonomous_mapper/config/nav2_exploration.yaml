@@ -1,0 +1,292 @@
+# Nav2 parameters for autonomous mapping (SLAM, no AMCL / map_server).
+# Derived from rosbot_nav2_bringup/params/nav2_params.yaml; differences:
+#  - planner: allow_unknown true -> paths may cross unexplored space; the BT replans as the map fills in;
+#    the explorer also rejects paths that squeeze through gaps the robot cannot turn in
+#  - costmaps: redundant voxel layers removed (planar lidar); explicit obstacle/raytrace ranges
+#  - collision monitor: only FootprintApproach kept (the stop/slow polygons lay inside the
+#    laser self-filter box and could never trigger)
+#  - goal checker: yaw tolerance 0.5 rad (heading at a frontier goal is not critical)
+#  - docking / waypoint / map_server sections removed (not launched)
+#  - bt_navigator: bt_loop_duration 50 ms (action feedback at 20 Hz instead of ~70-100 Hz)
+#  - global costmap: longer obstacle / raytrace range so stale marks are cleared
+#  - costmaps: obstacles are marked right up to the robot (obstacle_min_range 0) and inflation
+#    decays more gently (cost_scaling_factor 3.0) so paths keep to the middle of doorways
+#  - collision monitor: FootprintApproach looks 1.0 s ahead (2.0 s stalled the robot in doorways)
+#  - controller: Regulated Pure Pursuit instead of DWB (DWB oscillated in place under doorways)
+#  - collision monitor: base_shift_correction off, transform_tolerance 0.2 (blocking TF waits in
+#    its callback starved the bond heartbeat; the lifecycle manager then shut Nav2 down)
+#  - costmaps: true rectangular footprint (rocky.xacro: body 0.466 x 0.322 m, wheels out to
+#    +/-0.238 m) instead of robot_radius 0.28, whose circle let the corners (0.333 m) hit walls
+#    when turning in tight spots.  The global costmap pads it by only 0.05 m (0.08-0.12 closed
+#    SLAM-thickened doors and trapped the planner in tight spots; the explorer escapes those).
+#  - global costmap inflation: radius 0.7, cost_scaling_factor 2.0 -> narrow gaps are expensive,
+#    so the planner prefers a detour to squeezing between furniture and walls
+#  - goal checker xy tolerance 0.15 m: the robot stops at the clearance-checked goal
+#  - behaviors: simulate_ahead_time 1.0 s so a short, slow back-off is not refused in tight spots
+#  - collision monitor: SlowdownAhead polygon removed (it slowed the robot whenever scan points were near)
+##  - global costmap obstacle layer marks only within 2.5 m (clears out to 6 m): a person standing in a
+#    far doorway does not block plans; near ones are handled by the explorer's wait-and-retry
+bt_navigator:
+  ros__parameters:
+    global_frame: map
+    robot_base_frame: base_link
+    transform_tolerance: 0.5
+    filter_duration: 0.3
+    default_nav_to_pose_bt_xml: $(find-pkg-share nav2_bt_navigator)/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml
+    default_nav_through_poses_bt_xml: $(find-pkg-share nav2_bt_navigator)/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml
+    always_reload_bt_xml: false
+    goal_blackboard_id: goal
+    goals_blackboard_id: goals
+    path_blackboard_id: path
+    navigators: [navigate_to_pose, navigate_through_poses]
+    navigate_to_pose: {plugin: 'nav2_bt_navigator::NavigateToPoseNavigator'}
+    navigate_through_poses: {plugin: 'nav2_bt_navigator::NavigateThroughPosesNavigator'}
+    error_code_name_prefixes: [assisted_teleop, backup, compute_path, dock_robot, drive_on_heading, follow_path, nav_thru_poses,
+      nav_to_pose, spin, route, undock_robot, wait]
+    bt_loop_duration: 50
+# Controller = the reference stack (nav2.launch.py): MPPI, same progress/goal checkers as nav2_params.yaml.
+# Goal tolerances stay at the mapper values (frontier goals), see exploration.yaml.
+controller_server:
+  ros__parameters:
+    controller_frequency: 20.0
+    costmap_update_timeout: 0.30
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["goal_checker"] # "precise_goal_checker"
+    controller_plugins: ["FollowPath"]
+    use_realtime_priority: false
+
+    # Progress checker parameters
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.5
+      movement_time_allowance: 10.0
+    # Goal checker parameters
+    #precise_goal_checker:
+    #  plugin: "nav2_controller::SimpleGoalChecker"
+    #  xy_goal_tolerance: 0.25
+    #  yaw_goal_tolerance: 0.25
+    #  stateful: True
+    goal_checker:
+      stateful: True
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.15
+      yaw_goal_tolerance: 0.5
+    FollowPath:
+      plugin: "nav2_mppi_controller::MPPIController"
+      time_steps: 56
+      model_dt: 0.05
+      batch_size: 2000
+      ax_max: 3.0
+      ax_min: -3.0
+      ay_max: 3.0
+      ay_min: -3.0
+      az_max: 3.5
+      vx_std: 0.2
+      vy_std: 0.2
+      wz_std: 0.4
+      vx_max: 0.5
+      vx_min: -0.35
+      vy_max: 0.5
+      wz_max: 1.9
+      iteration_count: 1
+      prune_distance: 1.7
+      transform_tolerance: 0.1
+      temperature: 0.3
+      gamma: 0.015
+      motion_model: "DiffDrive"
+      visualize: true
+      regenerate_noises: true
+      TrajectoryVisualizer:
+        trajectory_step: 5
+        time_step: 3
+      AckermannConstraints:
+        min_turning_r: 0.2
+      critics: [
+        "ConstraintCritic", "CostCritic", "GoalCritic",
+        "GoalAngleCritic", "PathAlignCritic", "PathFollowCritic",
+        "PathAngleCritic", "PreferForwardCritic"]
+      ConstraintCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 4.0
+      GoalCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 1.4
+      GoalAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 3.0
+        threshold_to_consider: 0.5
+      PreferForwardCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 0.5
+      CostCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 3.81
+        near_collision_cost: 253
+        critical_cost: 300.0
+        consider_footprint: false
+        collision_cost: 1000000.0
+        near_goal_distance: 1.0
+        trajectory_point_step: 2
+      PathAlignCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        max_path_occupancy_ratio: 0.05
+        trajectory_point_step: 4
+        threshold_to_consider: 0.5
+        offset_from_furthest: 20
+        use_path_orientations: false
+      PathFollowCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        offset_from_furthest: 5
+        threshold_to_consider: 1.4
+      PathAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        offset_from_furthest: 4
+        threshold_to_consider: 0.5
+        max_angle_to_furthest: 1.0
+        mode: 0
+      # TwirlingCritic:
+      #   enabled: true
+      #   twirling_cost_power: 1
+      #   twirling_cost_weight: 10.0
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 3
+      height: 3
+      resolution: 0.05
+      footprint: '[[0.245, 0.25], [0.245, -0.25], [-0.245, -0.25], [-0.245, 0.25]]'
+      plugins: [obstacle_layer, inflation_layer]
+      inflation_layer: {plugin: 'nav2_costmap_2d::InflationLayer', inflation_radius: 0.6, cost_scaling_factor: 3.0}
+      obstacle_layer:
+        plugin: nav2_costmap_2d::ObstacleLayer
+        enabled: true
+        observation_sources: scan
+        scan: {topic: /scan_filtered, max_obstacle_height: 2.0, clearing: true, marking: true, data_type: LaserScan, obstacle_min_range: 0.0,
+          raytrace_max_range: 3.5, raytrace_min_range: 0.0, obstacle_max_range: 3.0}
+      always_send_full_costmap: true
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      update_frequency: 1.0
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_link
+      transform_tolerance: 0.5
+      footprint: '[[0.245, 0.25], [0.245, -0.25], [-0.245, -0.25], [-0.245, 0.25]]'
+      footprint_padding: 0.05   # planning margin: paths keep the centre >= 0.295 m from obstacles
+      resolution: 0.05
+      track_unknown_space: true
+      plugins: [static_layer, obstacle_layer, inflation_layer]
+      obstacle_layer:
+        plugin: nav2_costmap_2d::ObstacleLayer
+        enabled: true
+        observation_sources: scan
+        scan: {topic: /scan_filtered, max_obstacle_height: 2.0, clearing: true, marking: true, data_type: LaserScan, raytrace_max_range: 6.0,
+          raytrace_min_range: 0.0, obstacle_max_range: 2.5, obstacle_min_range: 0.0}
+      static_layer: {plugin: 'nav2_costmap_2d::StaticLayer', map_subscribe_transient_local: true, transform_tolerance: 0.1}
+      inflation_layer: {plugin: 'nav2_costmap_2d::InflationLayer', inflation_radius: 0.7, cost_scaling_factor: 2.0}
+      always_send_full_costmap: true
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 10.0
+    planner_plugins: [GridBased]
+    # NavFn checks only the robot centre against the inscribed radius, so on its own it would route the
+    # robot through gaps it cannot turn in; the explorer rejects candidate paths whose clearance drops
+    # below min_path_clearance_m (see exploration.yaml).  Smac Lattice (full footprint) was tried: it
+    # needs the exact final heading and took 2-5 s to fail on ordinary goals in confined rooms.
+    GridBased: {plugin: 'nav2_navfn_planner::NavfnPlanner', tolerance: 0.5, use_astar: false, allow_unknown: true}
+behavior_server:
+  ros__parameters:
+    local_costmap_topic: local_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_costmap_topic: global_costmap/costmap_raw
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: [spin, backup, drive_on_heading, wait, assisted_teleop]
+    spin: {plugin: 'nav2_behaviors::Spin'}
+    backup: {plugin: 'nav2_behaviors::BackUp'}
+    drive_on_heading: {plugin: 'nav2_behaviors::DriveOnHeading'}
+    wait: {plugin: 'nav2_behaviors::Wait'}
+    assisted_teleop: {plugin: 'nav2_behaviors::AssistedTeleop'}
+    local_frame: odom
+    global_frame: map
+    robot_base_frame: base_link
+    transform_timeout: 0.1
+    simulate_ahead_time: 1.0
+    max_rotational_vel: 1.0
+    min_rotational_vel: 0.4
+    rotational_acc_lim: 3.2
+    enable_stamped_cmd_vel: false
+# Collision monitor = the reference stack: one approach check on the footprint, no slowdown zone
+# (the 0.8 m slowdown zone made the robot creep whenever a few scan points were ahead).
+collision_monitor:
+  ros__parameters:
+    base_frame_id: "base_footprint"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.2
+    source_timeout: 1.0
+    base_shift_correction: True
+    stop_pub_timeout: 2.0
+    # Polygons represent zone around the robot for "stop", "slowdown" and "limit" action types,
+    # and robot footprint for "approach" action type.
+    polygons: ["FootprintApproach"]
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"
+      footprint_topic: "/local_costmap/published_footprint"
+      time_before_collision: 1.2
+      simulation_time_step: 0.1
+      min_points: 6
+      visualize: False
+      enabled: True
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "scan_filtered" #changed
+      min_height: 0.15
+      max_height: 2.0
+      enabled: True
+
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 20.0
+    scale_velocities: false
+    feedback: OPEN_LOOP
+    max_velocity: [1.0, 0.0, 2.5]
+    min_velocity: [-1.0, 0.0, -2.5]
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0
+    max_accel: [2.5, 0.0, 3.2]
+    max_decel: [-2.5, 0.0, -3.2]
+    odom_topic: odom
+    odom_duration: 0.1
+    use_realtime_priority: false
+    enable_stamped_cmd_vel: false
+map_saver:
+  ros__parameters: {save_map_timeout: 10.0, free_thresh_default: 0.25, occupied_thresh_default: 0.65, map_subscribe_transient_local: true}

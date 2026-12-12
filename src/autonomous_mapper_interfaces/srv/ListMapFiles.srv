@@ -1,0 +1,8 @@
+string name                     # empty = list map names
+---
+bool success
+string[] names                  # map names (when name is empty) or file names
+uint64[] sizes
+string[] sha256
+string message
+string[] http_urls              # base URLs serving this map's files over HTTP (bulk copy); empty = chunks only

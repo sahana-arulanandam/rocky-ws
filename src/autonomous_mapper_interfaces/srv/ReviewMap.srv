@@ -1,0 +1,7 @@
+uint8 APPROVE=0
+uint8 RESUME=1                  # reject the map and continue exploring
+uint8 CANCEL=2                  # reject the map and end the mission without saving
+uint8 decision
+---
+bool accepted
+string message
