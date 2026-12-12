@@ -17,10 +17,10 @@
     robot_base_frame: 'base_footprint'
 
     # robot / sensor
-    robot_radius: 0.30            # passage clearance: half width 0.238 + margin; with safety_margin_m
+    robot_radius: 0.27            # passage clearance: half width 0.238 + margin; with safety_margin_m
                                   # goals lie only beyond gaps wider than ~0.70 m (as mapped): the robot
                                   # does not squeeze between furniture (0.9 m doors map as ~0.8 m)
-    goal_clearance_m: 0.50        # goals need room to turn: footprint circumscribed radius 0.354
+    goal_clearance_m: 0.40        # goals need room to turn: footprint circumscribed radius 0.354
                                   # + Nav2 xy goal tolerance 0.15 (the robot may stop anywhere within it)
     leg_max_cells: 8                # obstacles this small (cells) count as table / chair legs
     leg_radius_m: 0.8               # ... within this radius of a goal
@@ -28,14 +28,14 @@
     view_radius_m: 3.5              # no safe goal near a frontier: look at it from up to this far away
     view_max_hits: 1                # occupied cells a line of sight may cross (thin legs)
     view_min_gain_m2: 1.0           # viewpoints only for frontiers with at least this much unknown behind
-    safety_margin_m: 0.05
+    safety_margin_m: 0.02
     preferred_clearance_m: 0.50
     narrow_clearance_m: 0.40
-    min_path_clearance_m: 0.32      # candidate paths may not pass closer to obstacles (gaps < ~0.64 m as mapped)
+    min_path_clearance_m: 0.28      # candidate paths may not pass closer to obstacles (gaps < ~0.64 m as mapped)
     tight_path_defer_s: 30.0        # such a goal is set aside this long (no failure counted)
     sensor_range_max_m: 0.0
     gain_radius_m: 0.0
-    v_nominal: 0.3
+    v_nominal: 0.2
     w_nominal: 1.0
 
     # frontiers

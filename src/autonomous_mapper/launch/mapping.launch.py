@@ -16,7 +16,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, EmitEvent, IncludeLaunchDescription,
+from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, IncludeLaunchDescription,
                             RegisterEventHandler)
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
@@ -110,4 +110,10 @@ def generate_launch_description():
     stop_all = RegisterEventHandler(OnProcessExit(
         target_action=explorer, on_exit=[EmitEvent(event=Shutdown(reason='mission finished'))]))
 
-    return LaunchDescription(args + [robot_base, laser_filter, slam] + nav_nodes + [explorer, transfer, stop_all])
+    # keeps linear speed commands in 0.17-0.22 m/s and drops tiny values (see the script)
+    cmd_shaper = ExecuteProcess(
+        cmd=['python3', os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', 'scripts', 'cmd_shaper.py')],
+        name='cmd_shaper', output='screen')
+
+    return LaunchDescription(args + [robot_base, laser_filter, slam, cmd_shaper] + nav_nodes
+                             + [explorer, transfer, stop_all])
